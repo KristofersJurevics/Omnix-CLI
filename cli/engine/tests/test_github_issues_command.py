@@ -79,3 +79,21 @@ def test_issues_command_syncs_selected_repository(monkeypatch, tmp_path: Path) -
     assert result.exit_code == 0, result.output
     assert "Synced 1 GitHub issues" in result.output
     assert fake.requests[0][0:2] == ("POST", "/github/sync?repository=acme%2Fapp&state=all")
+
+
+def test_real_omnix_api_reaches_local_fixture(omnix_http, capsys) -> None:
+    from urllib.parse import urlsplit
+
+    from omnix_cli.integrations.omnix_auth import API_PREFIX
+
+    assert urlsplit(omnix_http.api_url).hostname == "127.0.0.1"
+    assert omnix_http.workspace.is_dir()
+    client = omnix_http.client()
+    result = client.request("GET", "/github/issues?state=all")
+
+    assert result[0]["issue_number"] == 14
+    assert result[0]["title"] == "Fixture issue"
+    assert omnix_http.requests == [("GET", API_PREFIX + "/github/issues?state=all")]
+    assert omnix_http.authenticated == [True]
+    captured = capsys.readouterr()
+    assert captured.out == captured.err == ""
